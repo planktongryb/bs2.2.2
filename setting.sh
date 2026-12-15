@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/bin/sh
 set -e
 
 # ===============================
@@ -16,6 +16,23 @@ fi
 GATEWAY_ID=$(hexdump -n 8 -e '8/1 "%02X"' /dev/urandom)
 
 echo "Сгенерирован gateway_ID: $GATEWAY_ID"
+
+# При запуске через curl | sh стандартный ввод занят скриптом.
+printf 'Введите название базовой станции (Enter — оставить gateway_ID): ' >&2
+if ! IFS= read -r STATION_NAME </dev/tty; then
+  echo "Не удалось прочитать название. Запустите скрипт в терминале." >&2
+  exit 1
+fi
+case "$STATION_NAME" in
+  *[![:space:]]*) ;;
+  *) STATION_NAME=$GATEWAY_ID ;;
+esac
+if printf '%s' "$STATION_NAME" | LC_ALL=C grep -q '[[:cntrl:]]'; then
+  echo "Название содержит управляющие символы." >&2
+  exit 1
+fi
+GATEWAY_NAME=$(printf '%s\n' "$STATION_NAME" | sed 's/\\/\\\\/g; s/"/\\"/g')
+printf 'Название базовой станции: %s\n' "$STATION_NAME"
 
 # ===============================
 # Пути
@@ -229,6 +246,7 @@ sudo tee "$CONF_FILE" > /dev/null <<EOF
   },
   "gateway_conf": {
     "gateway_ID": "$GATEWAY_ID",
+    "gateway_name": "$GATEWAY_NAME",
     "server_address": "136.234.175.117",
     "serv_port_up": 8001,
     "serv_port_down": 8001,
